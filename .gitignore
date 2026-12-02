@@ -19,3 +19,5 @@ data/model_outputs/*.txt
 # Refreshed measurements, status and optional scheduler logs.
 data/live/*
 !data/live/.gitkeep
+
+/phase26_results.txt
