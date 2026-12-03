@@ -398,6 +398,30 @@ def create_app(root: Path | None = None) -> FastAPI:
         except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
             raise HTTPException(503, "Saved level-shift shadow report is invalid") from exc
 
+    @api.get("/api/shadow-overview")
+    def shadow_overview():
+        """Saved Phase 28 overview only; never refresh, fit, issue or verify in HTTP."""
+        if os.environ.get("GRIDWISE_DEMO_MODE") == "1":
+            return {"status": "not_available_in_public_demo", "cohorts": [],
+                    "message": "The public site contains archived historical results only."}
+        path = project_root / "data/live/shadow_overview.json"
+        if not path.is_file():
+            return {"status": "not_run", "cohorts": [],
+                    "message": "Run python -m gridwise.shadow_overview after refreshing measurements."}
+        try:
+            # Imports validation only; the API does not import worker/ML modules.
+            from .shadow_overview import validate_report
+            report = json.loads(path.read_text(encoding="utf-8"))
+            validate_report(report)
+            measured = project_root / "data/live/consumption_recent.csv"
+            source_ns = report.get("measurement_source_mtime_ns")
+            stale = (measured.exists() and
+                     (source_ns is None or measured.stat().st_mtime_ns != source_ns)) or (
+                     not measured.exists() and source_ns is not None)
+            return {**report, "stale_measurements": bool(stale)}
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            raise HTTPException(503, "Saved prospective shadow overview is invalid") from exc
+
     @api.get("/api/failure-analysis")
     def failure_analysis(limit: int = Query(12, ge=1, le=50)):
         """Read saved Phase 20 diagnosis. No scoring or archive mutation in HTTP."""

@@ -805,4 +805,89 @@ async function updateShadow(){
 $('shadow-issuance').addEventListener('change',showShadowIssuance);
 $('reload-shadow').addEventListener('click',updateShadow);
 
-loadDeploymentInfo();updateShadow();updateLevelShift();updateSummary();updateRecentStatus();updateChart();updateForwardForecast();updateVerification();updateOfficialBenchmark();updateWeatherCandidate();updateWeatherVerification();updateFailureAnalysis();
+// Phase 28: read-only, nonpooled prospective experiment dashboard.
+let overviewReport=null;
+const overviewLabels={uncorrected:"Uncorrected blend",corrected:"Level-shift correction",six_hour:"Six-hour correction",learned:"Frozen learned model"};
+function overviewScore(x){return x?.mae_mw===null||x?.mae_mw===undefined?"Pending":`${fmt(x.mae_mw)} MW`;}
+function showOverviewIssuance(){
+  const selected=$('overview-issuance').value;
+  const methods=$('overview-methods'),horizons=$('overview-horizons');
+  methods.replaceChildren();horizons.replaceChildren();
+  const [cohortId,id]=selected.split('|');
+  const cohort=overviewReport?.cohorts?.find(x=>x.id===cohortId);
+  const record=cohort?.issuances?.find(x=>x.forecast_id===id);
+  if(!record){$('overview-selected').textContent='No archived forecast selected.';return;}
+  const eligible=record.eligible_targets, matched=record.matched_targets;
+  $('overview-selected').textContent=`${cohort.label} · ${formatFinland(record.issued_at_utc)} · ${record.status.replaceAll('_',' ')} · ${matched}/96 measured (${eligible} eligible). ${record.nonoverlapping?'Nonoverlapping issuance.':'Overlapping prior issuance; excluded from aggregate.'} ${record.status==='complete'?'A complete forecast.':'Any shown MAE is preliminary or pending.'}`;
+  for(const name of cohort.methods){
+    const li=document.createElement('li');li.textContent=`${overviewLabels[name]||name}: ${overviewScore(record.methods[name])} · RMSE ${record.methods[name].rmse_mw===null?'pending':fmt(record.methods[name].rmse_mw)+' MW'} · Bias ${record.methods[name].bias_mw===null?'pending':fmt(record.methods[name].bias_mw)+' MW'}`;methods.append(li);
+  }
+  for(const bucket of record.by_horizon){
+    const li=document.createElement('li');
+    li.textContent=`${bucket.range} · ${bucket.matched_targets}/24 observed · ${cohort.methods.map(name=>`${overviewLabels[name]||name}: ${overviewScore(bucket.methods[name])}`).join(' · ')}`;
+    horizons.append(li);
+  }
+}
+function renderOverviewCohorts(r){
+  const holder=$('overview-cohorts');holder.replaceChildren();
+  for(const cohort of r.cohorts||[]){
+    const card=document.createElement('article');card.className='overview-cohort';
+    const title=document.createElement('h3');title.textContent=cohort.label;card.append(title);
+    const meta=document.createElement('p');meta.className='overview-meta';
+    meta.textContent=`${cohort.issuance_count} archived · ${cohort.complete_count} complete · ${cohort.independent_complete_count} independent complete · ${cohort.overlap_excluded_count} overlap(s) excluded`;
+    card.append(meta);
+    if(!cohort.independent_complete_count){
+      const p=document.createElement('p');p.className='overview-no-aggregate';
+      p.textContent='Awaiting at least one complete nonoverlapping 24-hour forecast. Pending or partial results are not counted.';card.append(p);
+    }else{
+      const scores=cohort.methods.map(method=>cohort.aggregate_mae_mw[method]);
+      const max=Math.max(...scores,1);
+      for(const method of cohort.methods){
+        const line=document.createElement('div');line.className='overview-method-row';
+        const row=document.createElement('div');row.className='overview-values';
+        const label=document.createElement('span');label.textContent=overviewLabels[method]||method;
+        const strong=document.createElement('strong');strong.textContent=`${fmt(cohort.aggregate_mae_mw[method])} MW MAE`;
+        row.append(label,strong);line.append(row);
+        const bar=document.createElement('div');bar.className='overview-bar';
+        const fill=document.createElement('span');fill.style.width=`${Math.max(1,cohort.aggregate_mae_mw[method]/max*100)}%`;
+        bar.append(fill);line.append(bar);card.append(line);
+      }
+    }
+    holder.append(card);
+  }
+}
+async function updateShadowOverview(){
+  const picker=$('overview-issuance'),previous=picker.value;
+  picker.replaceChildren();overviewReport=null;
+  try{
+    const r=await loadJSON('/api/shadow-overview');overviewReport=r;
+    markFreshness('overview-updated','Unified evaluation calculated',r.generated_at_utc,
+      'Refresh measured demand, then run python -m gridwise.shadow_overview to recalculate.');
+    if(r.status!=='ok'&&r.status!=='no_issuances'){
+      $('overview-status').textContent=r.message||'Generate the local prospective overview first.';
+      $('overview-cohorts').replaceChildren();showOverviewIssuance();return;
+    }
+    renderOverviewCohorts(r);
+    const total=r.cohorts.reduce((sum,c)=>sum+c.issuance_count,0);
+    $('overview-status').textContent=`${total} archived shadow forecasts across ${r.cohorts.length} separate cohorts. ${r.stale_measurements?'Measurements have changed since this report was generated; rerun the overview command.':'Only saved, later-published measurements are scored.'}`;
+    for(const c of r.cohorts){
+      for(const record of c.issuances){
+        const opt=document.createElement('option');opt.value=`${c.id}|${record.forecast_id}`;
+        opt.textContent=`${c.id==='learned'?'Learned':'Level-shift'} · ${formatFinland(record.issued_at_utc)} · ${record.status.replaceAll('_',' ')} · ${record.matched_targets}/96`;
+        picker.append(opt);
+      }
+    }
+    if([...picker.options].some(x=>x.value===previous)) picker.value=previous;
+    showOverviewIssuance();
+  }catch(error){
+    $('overview-status').textContent=`Prospective overview unavailable: ${error.message}`;
+    $('overview-cohorts').replaceChildren();
+    markFreshness('overview-updated','Unified evaluation',null,'Saved overview unavailable.');
+    showOverviewIssuance();
+  }
+}
+$('overview-issuance').addEventListener('change',showOverviewIssuance);
+$('reload-overview').addEventListener('click',updateShadowOverview);
+
+
+loadDeploymentInfo();updateShadow();updateLevelShift();updateShadowOverview();updateSummary();updateRecentStatus();updateChart();updateForwardForecast();updateVerification();updateOfficialBenchmark();updateWeatherCandidate();updateWeatherVerification();updateFailureAnalysis();

@@ -152,6 +152,18 @@
       <button class="export-button" type="button" id="reload-level-shift">Reload level-shift diagnostic</button>
       <p class="recent-note verification-caution">Research only. The correction uses measurements at least 60 minutes old at each simulated issuance. April–June 2026 has been used in earlier GridWise development; this is not a new untouched test or verified live result. Existing forecasts are unchanged.</p>
     </section>
+    <section class="panel verification-panel overview-panel" aria-label="Prospective forecast experiment comparison">
+      <div class="panelhead"><div><p class="eyebrow">PHASE 28 · PROSPECTIVE SHADOW OVERVIEW</p><h2>Which corrections survive new forecasts?</h2></div><span class="tag">Completed, nonoverlapping 24h issues only</span></div>
+      <p class="recent-note" id="overview-status" aria-live="polite">Loading saved independent forecast results…</p>
+      <p class="freshness" id="overview-updated" aria-live="polite">Last overview calculation loading…</p>
+      <div class="overview-cohorts" id="overview-cohorts" aria-label="Separate shadow experiment results"></div>
+      <p class="recent-note verification-caution">Each experiment is shown separately. Forecasts issued at different times are <strong>not</strong> a direct head-to-head comparison. Partial, pending, missing and overlapping issuances are excluded from cohort averages.</p>
+      <label class="failure-picker">Inspect archived forecast<select id="overview-issuance" aria-label="Choose prospective shadow issuance"><option value="">No saved report</option></select></label>
+      <p class="recent-note" id="overview-selected">Choose a forecast to see matched observations and per-horizon error.</p>
+      <div class="verification-details"><div><h3>Issuance method errors</h3><ul class="verification-list" id="overview-methods"></ul></div><div><h3>Six-hour horizon errors</h3><ul class="verification-list" id="overview-horizons"></ul></div></div>
+      <button type="button" class="export-button" id="reload-overview">Reload overview</button>
+      <p class="recent-note verification-caution">After <code>python -m gridwise.refresh</code>, run <code>python -m gridwise.shadow_overview</code> to update the report. Reload only displays its saved values. This section does not retrain models, issue forecasts or change the public historical demo.</p>
+    </section>
     <section class="panel verification-panel shadow-panel" aria-label="Level-shift shadow forecast verification">
       <div class="panelhead"><div><p class="eyebrow">PHASE 22 · SHADOW FORECAST VERIFICATION</p><h2>Does the correction work on new forecasts?</h2></div><span class="tag">Research shadow · Not deployed</span></div>
       <p id="shadow-status" class="recent-note" aria-live="polite">Checking archived shadow forecasts…</p>
