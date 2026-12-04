@@ -890,4 +890,38 @@ $('overview-issuance').addEventListener('change',showOverviewIssuance);
 $('reload-overview').addEventListener('click',updateShadowOverview);
 
 
-loadDeploymentInfo();updateShadow();updateLevelShift();updateShadowOverview();updateSummary();updateRecentStatus();updateChart();updateForwardForecast();updateVerification();updateOfficialBenchmark();updateWeatherCandidate();updateWeatherVerification();updateFailureAnalysis();
+// Phase 30: display saved local health evidence; no API-side workers.
+async function updateShadowHealth(){
+  const facts=$('health-facts'),checks=$('health-checks');
+  facts.replaceChildren();checks.replaceChildren();
+  try{
+    const r=await loadJSON('/api/shadow-health');
+    markFreshness('health-updated','Health report calculated',r.generated_at_utc,
+      'Run python -m gridwise.shadow_health report to recompute locally.');
+    if(!['healthy','attention','blocked'].includes(r.status)){
+      $('health-status').textContent=r.message||'Run the local health report first.';
+      return;
+    }
+    $('health-status').textContent=`${r.status.toUpperCase()} · ${r.checks.filter(c=>c.status==='critical').length} critical, ${r.checks.filter(c=>c.status==='warning').length} warning checks.${r.report_stale?' This saved report is older than 36 hours; rerun it.':''}`;
+    const summary=r.summary||{};
+    for(const [name,value] of [
+      ['Latest measured demand',summary.latest_measurement_utc?formatFinland(summary.latest_measurement_utc):'Not available'],
+      ['Independent learned forecasts',summary.completed_learned??'Not calculated'],
+      ['Last Phase 29 run',summary.latest_run_status||'No audit']
+    ]){
+      const card=document.createElement('div'),label=document.createElement('small'),strong=document.createElement('strong');
+      label.textContent=name;strong.textContent=String(value);card.append(label,strong);facts.append(card);
+    }
+    for(const check of r.checks){
+      const item=document.createElement('li'),heading=document.createElement('strong'),body=document.createElement('span');
+      heading.textContent=`${check.status} · ${check.id.replaceAll('_',' ')}`;
+      body.textContent=check.message;item.append(heading,body);checks.append(item);
+    }
+  }catch(error){
+    $('health-status').textContent=`Saved health report unavailable: ${error.message}`;
+    markFreshness('health-updated','Shadow health report',null,'Run the local Phase 30 report command.');
+  }
+}
+$('reload-health').addEventListener('click',updateShadowHealth);
+
+loadDeploymentInfo();updateShadow();updateLevelShift();updateShadowOverview();updateShadowHealth();updateSummary();updateRecentStatus();updateChart();updateForwardForecast();updateVerification();updateOfficialBenchmark();updateWeatherCandidate();updateWeatherVerification();updateFailureAnalysis();

@@ -152,6 +152,15 @@
       <button class="export-button" type="button" id="reload-level-shift">Reload level-shift diagnostic</button>
       <p class="recent-note verification-caution">Research only. The correction uses measurements at least 60 minutes old at each simulated issuance. April–June 2026 has been used in earlier GridWise development; this is not a new untouched test or verified live result. Existing forecasts are unchanged.</p>
     </section>
+    <section class="panel verification-panel health-panel" aria-label="Prospective forecast operations health">
+      <div class="panelhead"><div><p class="eyebrow">PHASE 30 · SHADOW OPERATIONS HEALTH</p><h2>Are our forward experiments being recorded safely?</h2></div><span class="tag">Local diagnostic · No background worker</span></div>
+      <p class="recent-note" id="health-status" aria-live="polite">Loading saved health check…</p>
+      <p class="freshness" id="health-updated" aria-live="polite">Last health inspection loading…</p>
+      <div class="health-facts" id="health-facts" aria-label="Shadow monitoring summary"></div>
+      <ul class="verification-list health-checks" id="health-checks" aria-label="Operational checks"></ul>
+      <button type="button" class="export-button" id="reload-health">Reload saved health report</button>
+      <p class="recent-note verification-caution">To recalculate, run <code>python -m gridwise.shadow_health report</code> locally. A health warning is not evidence that a Windows scheduled task was enabled. This panel reads a saved report only and does not issue forecasts or update the public demo.</p>
+    </section>
     <section class="panel verification-panel overview-panel" aria-label="Prospective forecast experiment comparison">
       <div class="panelhead"><div><p class="eyebrow">PHASE 28 · PROSPECTIVE SHADOW OVERVIEW</p><h2>Which corrections survive new forecasts?</h2></div><span class="tag">Completed, nonoverlapping 24h issues only</span></div>
       <p class="recent-note" id="overview-status" aria-live="polite">Loading saved independent forecast results…</p>

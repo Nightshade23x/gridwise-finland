@@ -9,9 +9,16 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
 $log = Join-Path $logDir "run-$stamp.txt"
 & $python -m gridwise.shadow_ops run *> $log
-$exit = $LASTEXITCODE
-if ($exit -ne 0) {
-    Write-Error "Shadow operations failed (exit $exit). See $log"
-    exit $exit
+$opsExit = $LASTEXITCODE
+# Even after an operations failure, preserve a fresh passive diagnostic.
+& $python -m gridwise.shadow_health report *>> $log
+$healthExit = $LASTEXITCODE
+if ($opsExit -ne 0) {
+    Write-Error "Shadow operations failed (exit $opsExit). Health inspection attempted; see $log"
+    exit $opsExit
 }
-Write-Output "Shadow operations completed. See $log"
+if ($healthExit -ne 0) {
+    Write-Error "Shadow health inspection failed (exit $healthExit). See $log"
+    exit $healthExit
+}
+Write-Output "Shadow operations and health inspection completed. See $log"

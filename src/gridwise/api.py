@@ -422,6 +422,27 @@ def create_app(root: Path | None = None) -> FastAPI:
         except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
             raise HTTPException(503, "Saved prospective shadow overview is invalid") from exc
 
+    @api.get("/api/shadow-health")
+    def shadow_health():
+        """Saved Phase 30 health ONLY; never execute refresh/issuance in HTTP."""
+        if os.environ.get("GRIDWISE_DEMO_MODE") == "1":
+            return {"status": "not_available_in_public_demo",
+                    "message": "Health checks exist only in the local research environment."}
+        path = project_root / "data/live/shadow_health.json"
+        if not path.is_file():
+            return {"status": "not_run", "checks": [],
+                    "message": "Run python -m gridwise.shadow_health report to generate a local health report."}
+        try:
+            # Standalone validation only: no imports of forecasting workers.
+            from .shadow_health import validate_report
+            report = json.loads(path.read_text(encoding="utf-8"))
+            validate_report(report)
+            generated = datetime.fromisoformat(report["generated_at_utc"].replace("Z", "+00:00"))
+            age_hours = (datetime.now(timezone.utc) - generated).total_seconds() / 3600
+            return {**report, "report_stale": age_hours > 36 or age_hours < -0.1}
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            raise HTTPException(503, "Saved shadow health report is invalid") from exc
+
     @api.get("/api/failure-analysis")
     def failure_analysis(limit: int = Query(12, ge=1, le=50)):
         """Read saved Phase 20 diagnosis. No scoring or archive mutation in HTTP."""

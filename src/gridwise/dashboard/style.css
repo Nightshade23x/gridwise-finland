@@ -88,3 +88,13 @@
 .overview-method-row:first-of-type .overview-bar>span{background:#f0a772}
 .overview-no-aggregate{color:#adc3d4;font-size:13px;line-height:1.6}
 @media(max-width:740px){.overview-cohorts{grid-template-columns:1fr}}
+
+/* Phase 30: passive forecast operations health inspection. */
+.health-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:17px 0}
+.health-facts>div{border:1px solid #293e53;border-radius:9px;padding:12px;background:#0b1929}
+.health-facts small{color:#9db7c7;display:block;font-size:12px;margin-bottom:8px}
+.health-facts strong{display:block;color:#e5f4ff;font-size:15px;overflow-wrap:anywhere}
+.health-checks{grid-template-columns:repeat(2,minmax(0,1fr));margin:15px 0 18px}
+.health-checks li strong{font-size:12px;letter-spacing:.03em;text-transform:uppercase;display:block;margin-bottom:5px}
+.health-checks li small{display:block;margin-top:6px;color:#8da7bd}
+@media(max-width:740px){.health-facts,.health-checks{grid-template-columns:1fr}}
