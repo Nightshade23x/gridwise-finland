@@ -13,6 +13,9 @@ $opsExit = $LASTEXITCODE
 # Even after an operations failure, preserve a fresh passive diagnostic.
 & $python -m gridwise.shadow_health report *>> $log
 $healthExit = $LASTEXITCODE
+# Preserve a separate, read-only paired evidence diagnostic after Phase 28 verification.
+& $python -m gridwise.evidence_quality report *>> $log
+$evidenceExit = $LASTEXITCODE
 if ($opsExit -ne 0) {
     Write-Error "Shadow operations failed (exit $opsExit). Health inspection attempted; see $log"
     exit $opsExit
@@ -21,4 +24,8 @@ if ($healthExit -ne 0) {
     Write-Error "Shadow health inspection failed (exit $healthExit). See $log"
     exit $healthExit
 }
-Write-Output "Shadow operations and health inspection completed. See $log"
+if ($evidenceExit -ne 0) {
+    Write-Error "Prospective evidence diagnostic failed (exit $evidenceExit). See $log"
+    exit $evidenceExit
+}
+Write-Output "Shadow operations, health inspection and evidence diagnostic completed. See $log"
