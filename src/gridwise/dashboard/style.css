@@ -98,3 +98,25 @@
 .health-checks li strong{font-size:12px;letter-spacing:.03em;text-transform:uppercase;display:block;margin-bottom:5px}
 .health-checks li small{display:block;margin-top:6px;color:#8da7bd}
 @media(max-width:740px){.health-facts,.health-checks{grid-template-columns:1fr}}
+
+
+/* Phase 32: longitudinal paired evidence. Cohorts must remain separate. */
+.timeline-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:17px 0}
+.timeline-choices .failure-picker{display:flex;flex-direction:column;gap:6px;max-width:none}
+.timeline-choices select{max-width:100%;width:100%}
+.timeline-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 20px}
+.timeline-facts>div{background:#0b1929;border:1px solid #293e53;border-radius:9px;padding:12px;min-width:0}
+.timeline-facts small{color:#9db7c7;display:block;font-size:12px;margin-bottom:8px}
+.timeline-facts strong{display:block;color:#e5f4ff;font-size:15px;overflow-wrap:anywhere}
+.timeline-graphics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-bottom:12px}
+.timeline-chart{background:#0b1929;border:1px solid #293e53;border-radius:10px;padding:14px;min-width:0}
+.timeline-chart h3{margin:0 0 4px;font-size:15px}
+.timeline-chart p{margin:0 0 9px}
+.timeline-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.timeline-history-title{margin:18px 0 12px;font-size:16px}
+.timeline-history{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:18px}
+.timeline-history li{overflow-wrap:anywhere}
+.timeline-history li strong{font-size:12px;display:block;margin-bottom:4px}
+.timeline-history li span{font-size:12px;color:#a9c2d5}
+@media(max-width:850px){.timeline-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.timeline-graphics{grid-template-columns:1fr}}
+@media(max-width:520px){.timeline-facts,.timeline-choices,.timeline-history{grid-template-columns:1fr}}

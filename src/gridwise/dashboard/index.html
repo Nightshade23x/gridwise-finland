@@ -161,6 +161,25 @@
       <button type="button" class="export-button" id="reload-health">Reload saved health report</button>
       <p class="recent-note verification-caution">To recalculate, run <code>python -m gridwise.shadow_health report</code> locally. A health warning is not evidence that a Windows scheduled task was enabled. This panel reads a saved report only and does not issue forecasts or update the public demo.</p>
     </section>
+    <section class="panel verification-panel timeline-panel" aria-label="Longitudinal prospective forecast evidence">
+      <div class="panelhead"><div><p class="eyebrow">PHASE 32 · PROSPECTIVE EVIDENCE TIMELINE</p><h2>Is forecast accuracy improving over time?</h2></div><span class="tag">Paired daily errors · Research only</span></div>
+      <p class="recent-note" id="timeline-status" aria-live="polite">Loading saved longitudinal evidence…</p>
+      <p class="freshness" id="timeline-updated">Last longitudinal evaluation loading…</p>
+      <div class="timeline-choices">
+        <label class="failure-picker">Experiment cohort<select id="timeline-cohort" aria-label="Prospective forecast cohort"></select></label>
+        <label class="failure-picker">Within-cohort comparison<select id="timeline-comparison" aria-label="Paired forecast comparison"></select></label>
+      </div>
+      <div class="timeline-facts" id="timeline-facts" aria-label="Completed forecast and win-loss summary"></div>
+      <div class="timeline-graphics">
+        <div class="timeline-chart"><h3>Daily paired MAE change</h3><p class="recent-note">Below zero means the candidate improved.</p><svg id="timeline-daily" viewBox="0 0 720 230" role="img" aria-label="Daily paired forecast MAE difference in megawatts"></svg></div>
+        <div class="timeline-chart"><h3>Cumulative mean MAE change</h3><p class="recent-note">Each point includes completed issues up to that date.</p><svg id="timeline-cumulative" viewBox="0 0 720 230" role="img" aria-label="Running mean paired forecast MAE difference in megawatts"></svg></div>
+      </div>
+      <p class="recent-note" id="timeline-window">Showing only completed independent 24-hour issues in accuracy charts.</p>
+      <h3 class="timeline-history-title">Latest archived issuance history</h3>
+      <ul class="verification-list timeline-history" id="timeline-history" aria-label="Completed, pending and excluded forecasts"></ul>
+      <button type="button" class="export-button" id="reload-timeline">Reload saved Phase 32 report</button>
+      <p class="recent-note verification-caution">Cohorts are never pooled. A pending, partial or overlapping forecast appears in the history but not in cumulative results. The 30-issuance minimum applies only to exploratory uncertainty intervals and does not authorize deployment. Run <code>python -m gridwise.evidence_timeline report</code> locally to regenerate this saved view.</p>
+    </section>
     <section class="panel verification-panel overview-panel" aria-label="Prospective forecast experiment comparison">
       <div class="panelhead"><div><p class="eyebrow">PHASE 28 · PROSPECTIVE SHADOW OVERVIEW</p><h2>Which corrections survive new forecasts?</h2></div><span class="tag">Completed, nonoverlapping 24h issues only</span></div>
       <p class="recent-note" id="overview-status" aria-live="polite">Loading saved independent forecast results…</p>

@@ -16,6 +16,9 @@ $healthExit = $LASTEXITCODE
 # Preserve a separate, read-only paired evidence diagnostic after Phase 28 verification.
 & $python -m gridwise.evidence_quality report *>> $log
 $evidenceExit = $LASTEXITCODE
+# Rebuild the saved Phase 32 longitudinal presentation from Phase 31 outputs.
+& $python -m gridwise.evidence_timeline report *>> $log
+$timelineExit = $LASTEXITCODE
 if ($opsExit -ne 0) {
     Write-Error "Shadow operations failed (exit $opsExit). Health inspection attempted; see $log"
     exit $opsExit
@@ -28,4 +31,8 @@ if ($evidenceExit -ne 0) {
     Write-Error "Prospective evidence diagnostic failed (exit $evidenceExit). See $log"
     exit $evidenceExit
 }
-Write-Output "Shadow operations, health inspection and evidence diagnostic completed. See $log"
+if ($timelineExit -ne 0) {
+    Write-Error "Prospective longitudinal timeline diagnostic failed (exit $timelineExit). See $log"
+    exit $timelineExit
+}
+Write-Output "Shadow operations, health, evidence and longitudinal timeline completed. See $log"

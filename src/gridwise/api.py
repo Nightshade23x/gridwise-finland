@@ -422,6 +422,39 @@ def create_app(root: Path | None = None) -> FastAPI:
         except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
             raise HTTPException(503, "Saved prospective shadow overview is invalid") from exc
 
+    @api.get("/api/prospective-timeline")
+    def prospective_timeline():
+        """Saved Phase 32 timeline ONLY; no forecast worker or scoring in HTTP."""
+        if os.environ.get("GRIDWISE_DEMO_MODE") == "1":
+            return {"status": "not_available_in_public_demo", "cohorts": [],
+                    "message": "Longitudinal prospective evidence is local research only."}
+        path = project_root / "data/live/prospective_timeline.json"
+        if not path.is_file():
+            return {"status": "not_run", "cohorts": [],
+                    "message": "Run python -m gridwise.evidence_timeline report locally."}
+        try:
+            # Standard-library-only validator; this endpoint never invokes model workers.
+            from .evidence_timeline import validate_report, EVIDENCE_JSON, EVIDENCE_CSV, MEASUREMENTS
+            import hashlib
+            report = json.loads(path.read_text(encoding="utf-8"))
+            validate_report(report)
+            sources = ((EVIDENCE_JSON, "phase31_json_sha256"),
+                       (EVIDENCE_CSV, "phase31_csv_sha256"))
+            for relative, field in sources:
+                origin = project_root / relative
+                if not origin.is_file() or hashlib.sha256(origin.read_bytes()).hexdigest() != report[field]:
+                    raise ValueError("Phase 31 input changed after the timeline report")
+            measurement = project_root / MEASUREMENTS
+            measurement_sha = report.get("measurement_source_sha256")
+            if measurement_sha is not None and (not measurement.is_file() or
+                    hashlib.sha256(measurement.read_bytes()).hexdigest() != measurement_sha):
+                raise ValueError("Measured demand changed after Phase 31 evaluation")
+            generated = datetime.fromisoformat(report["generated_at_utc"].replace("Z", "+00:00"))
+            hours = (datetime.now(timezone.utc) - generated).total_seconds() / 3600
+            return {**report, "report_stale": hours > 36 or hours < -0.1}
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            raise HTTPException(503, "Saved prospective timeline is invalid or its upstream evidence changed; regenerate Phase 31/32 reports") from exc
+
     @api.get("/api/shadow-health")
     def shadow_health():
         """Saved Phase 30 health ONLY; never execute refresh/issuance in HTTP."""

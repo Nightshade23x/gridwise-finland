@@ -924,4 +924,132 @@ async function updateShadowHealth(){
 }
 $('reload-health').addEventListener('click',updateShadowHealth);
 
-loadDeploymentInfo();updateShadow();updateLevelShift();updateShadowOverview();updateShadowHealth();updateSummary();updateRecentStatus();updateChart();updateForwardForecast();updateVerification();updateOfficialBenchmark();updateWeatherCandidate();updateWeatherVerification();updateFailureAnalysis();
+loadDeploymentInfo();updateShadow();updateEvidenceTimeline();updateLevelShift();updateShadowOverview();updateShadowHealth();updateSummary();updateRecentStatus();updateChart();updateForwardForecast();updateVerification();updateOfficialBenchmark();updateWeatherCandidate();updateWeatherVerification();updateFailureAnalysis();
+
+
+// Phase 32: rendered entirely from the SAVED Phase 31-derived timeline.
+// This UI makes no forecasting, verification or archive modification requests.
+let timelineReport=null;
+const timelineName={uncorrected:'Uncorrected blend',corrected:'Level-shift correction',six_hour:'Six-hour correction',learned:'Frozen learned model'};
+function timelineValue(v){return v===null||v===undefined?'—':`${v>0?'+':''}${fmt(v)} MW`;}
+function timelineSVG(tag, attributes={}){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [key,value] of Object.entries(attributes)) node.setAttribute(key,String(value));
+  return node;
+}
+function timelineSVGText(parent,x,y,value,anchor='middle'){
+  const label=timelineSVG('text',{x,y,fill:'#b9cfdd','font-size':12,'text-anchor':anchor});
+  label.textContent=value;parent.append(label);return label;
+}
+function timelineChart(svg,records,field,kind){
+  svg.replaceChildren();
+  const pts=records.filter(x=>x.included&&x[field]!==null);
+  if(!pts.length){timelineSVGText(svg,360,114,'Waiting for completed, independent 24-hour forecasts');return;}
+  // Show the latest 45 days, retaining running averages over ALL prior days.
+  const visible=pts.slice(-45), nums=visible.map(x=>x[field]);
+  const cap=Math.max(15,...nums.map(x=>Math.abs(x)))*1.13;
+  const left=65,right=685,top=18,bottom=188,w=right-left,h=bottom-top;
+  const sy=y=>top+(cap-y)/(2*cap)*h;
+  for(let i=-2;i<=2;i++){
+    const value=i*cap/2,y=sy(value);
+    const line=timelineSVG('line',{x1:left,y1:y,x2:right,y2:y,stroke:i===0?'#adc5d8':'#253c51','stroke-width':i===0?1.5:1});
+    svg.append(line);timelineSVGText(svg,left-8,y+4,`${Math.round(value)} MW`,'end');
+  }
+  const x=i=>left+w*(i+.5)/visible.length;
+  if(kind==='daily'){
+    for(let i=0;i<visible.length;i++){
+      const p=visible[i],value=p[field],width=Math.max(2,Math.min(35,w/visible.length*.7));
+      const y=Math.min(sy(0),sy(value)),height=Math.max(1,Math.abs(sy(value)-sy(0)));
+      const rect=timelineSVG('rect',{x:x(i)-width/2,y,width,height,rx:2,fill:value>0?'#d88180':'#52b9ad'});
+      const title=timelineSVG('title');title.textContent=`${formatFinland(p.issued_at_utc)} · ${timelineValue(value)}`;rect.append(title);svg.append(rect);
+    }
+  }else{
+    const path=visible.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(2)},${sy(p[field]).toFixed(2)}`).join(' ');
+    svg.append(timelineSVG('path',{d:path,stroke:'#8bd7ee','stroke-width':2.5,fill:'none','stroke-linejoin':'round'}));
+    visible.forEach((p,i)=>{
+      const dot=timelineSVG('circle',{cx:x(i),cy:sy(p[field]),r:visible.length<14?4:2.6,fill:'#8bd7ee'});
+      const title=timelineSVG('title');title.textContent=`${formatFinland(p.issued_at_utc)} · ${timelineValue(p[field])}`;dot.append(title);svg.append(dot);
+    });
+  }
+  timelineSVGText(svg,left,bottom+24,formatFinland(visible[0].issued_at_utc).split(',')[0],'start');
+  if(visible.length>1)timelineSVGText(svg,right,bottom+24,formatFinland(visible.at(-1).issued_at_utc).split(',')[0],'end');
+}
+function showEvidenceTimeline(){
+  const cohort=timelineReport?.cohorts?.find(x=>x.id===$('timeline-cohort').value);
+  const pair=cohort?.comparisons?.find((_,i)=>String(i)===$('timeline-comparison').value);
+  const facts=$('timeline-facts'),history=$('timeline-history');facts.replaceChildren();history.replaceChildren();
+  if(!cohort||!pair){
+    $('timeline-daily').replaceChildren();$('timeline-cumulative').replaceChildren();
+    $('timeline-window').textContent='Generate Phase 31 and Phase 32 reports to show paired history.';return;
+  }
+  const metric=[
+    ['Complete independent issues',`${pair.completed_issuances} / ${cohort.minimum_issuances_for_exploratory_interval} exploratory minimum`],
+    ['Wins / losses / ties',`${pair.wins} / ${pair.losses} / ${pair.ties}`],
+    ['Mean paired MAE change',timelineValue(pair.mean_delta_mae_mw)],
+    ['Assessment',pair.assessment.replaceAll('_',' ')]];
+  for(const [key,val] of metric){
+    const item=document.createElement('div'),lab=document.createElement('small'),value=document.createElement('strong');
+    lab.textContent=key;value.textContent=val;item.append(lab,value);facts.append(item);
+  }
+  timelineChart($('timeline-daily'),pair.series,'delta_mae_mw','daily');
+  timelineChart($('timeline-cumulative'),pair.series,'running_mean_delta_mae_mw','cumulative');
+  const all=pair.series.filter(x=>x.included);
+  $('timeline-window').textContent=`Charts show the latest ${Math.min(45,all.length)} of ${all.length} completed independent issues. ${cohort.pending_or_incomplete_issuances} pending/incomplete; ${cohort.overlaps_excluded} overlapping. Negative paired MAE changes are improvements.`;
+  for(const entry of pair.series.slice(-8).reverse()){
+    const li=document.createElement('li'),date=document.createElement('strong'),description=document.createElement('span');
+    date.textContent=formatFinland(entry.issued_at_utc);
+    description.textContent=entry.included
+      ?`Complete · 96/96 · daily change ${timelineValue(entry.delta_mae_mw)} · running mean ${timelineValue(entry.running_mean_delta_mae_mw)} · wins ${entry.cumulative_wins}, losses ${entry.cumulative_losses}`
+      :`${entry.status.replaceAll('_',' ')} · ${entry.matched_targets}/96 targets · excluded: ${entry.excluded_reason?.replaceAll('_',' ')||'not complete'}`;
+    li.append(date,description);history.append(li);
+  }
+  if(!pair.series.length){const li=document.createElement('li');li.textContent='No archived issuances yet.';history.append(li);}
+}
+function updateTimelinePairs(){
+  const select=$('timeline-comparison'),previous=select.value;
+  select.replaceChildren();
+  const cohort=timelineReport?.cohorts?.find(x=>x.id===$('timeline-cohort').value);
+  if(cohort){cohort.comparisons.forEach((pair,i)=>{
+    const opt=document.createElement('option');opt.value=String(i);
+    opt.textContent=`${timelineName[pair.candidate]||pair.candidate} vs ${timelineName[pair.reference]||pair.reference}`;
+    select.append(opt);
+  });}
+  if([...select.options].some(o=>o.value===previous))select.value=previous;
+  // Prefer the learned correction vs the uncorrected baseline, if present.
+  else if(cohort?.id==='learned'){
+    const idx=cohort.comparisons.findIndex(p=>p.candidate==='learned'&&p.reference==='uncorrected');
+    if(idx>=0)select.value=String(idx);
+  }
+  showEvidenceTimeline();
+}
+async function updateEvidenceTimeline(){
+  try{
+    const r=await loadJSON('/api/prospective-timeline');
+    if(!['current','stale_evidence'].includes(r.status)){
+      timelineReport=null;
+      $('timeline-status').textContent=r.message||'Generate the local Phase 32 report first.';
+      $('timeline-cohort').replaceChildren();updateTimelinePairs();return;
+    }
+    timelineReport=r;
+    markFreshness('timeline-updated','Longitudinal report calculated',r.generated_at_utc,
+      'Rerun Phase 31 and Phase 32 locally after measurement refresh.');
+    $('timeline-status').textContent=`${r.status==='current'&&!r.report_stale?'Saved evidence is current.':'Saved evidence is stale; rerun Phase 29 verification, Phase 31, then Phase 32.'} Independent daily paired comparisons; research only.`;
+    const picker=$('timeline-cohort'),previous=picker.value;picker.replaceChildren();
+    r.cohorts.forEach(c=>{
+      const opt=document.createElement('option');opt.value=c.id;
+      opt.textContent=c.id==='learned'?'Phase 27 · Frozen learned':'Phase 22 · Level-shift';picker.append(opt);
+    });
+    picker.value=[...picker.options].some(o=>o.value===previous)?previous:'learned';
+    updateTimelinePairs();
+  }catch(error){
+    timelineReport=null;
+    $('timeline-status').textContent=`Longitudinal report unavailable: ${error.message}`;
+    $('timeline-cohort').replaceChildren();updateTimelinePairs();
+    markFreshness('timeline-updated','Longitudinal evaluation',null,'Generate Phase 32 report locally.');
+  }
+}
+$('timeline-cohort').addEventListener('change',updateTimelinePairs);
+$('timeline-comparison').addEventListener('change',showEvidenceTimeline);
+$('reload-timeline').addEventListener('click',updateEvidenceTimeline);
+
+updateEvidenceTimeline();
