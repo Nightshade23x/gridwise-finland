@@ -22,6 +22,9 @@ $timelineExit = $LASTEXITCODE
 # Recompute matched 15-minute residual diagnostics only after archived evidence evaluation.
 & $python -m gridwise.forecast_errors report *>> $log
 $errorsExit = $LASTEXITCODE
+# Phase 35: read-only per-issue correction failure explanations from immutable archives.
+& $python -m gridwise.correction_failure report *>> $log
+$failureExit = $LASTEXITCODE
 if ($opsExit -ne 0) {
     Write-Error "Shadow operations failed (exit $opsExit). Health inspection attempted; see $log"
     exit $opsExit
@@ -42,4 +45,8 @@ if ($errorsExit -ne 0) {
     Write-Error "Prospective forecast-error diagnostics failed (exit $errorsExit). See $log"
     exit $errorsExit
 }
-Write-Output "Shadow operations, health, evidence, timeline and error diagnostics completed. See $log"
+if ($failureExit -ne 0) {
+    Write-Error "Prospective correction-failure analysis failed (exit $failureExit). See $log"
+    exit $failureExit
+}
+Write-Output "Shadow operations, health, evidence, timeline, error and correction diagnostics completed. See $log"
