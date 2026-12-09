@@ -25,6 +25,9 @@ $errorsExit = $LASTEXITCODE
 # Phase 35: read-only per-issue correction failure explanations from immutable archives.
 & $python -m gridwise.correction_failure report *>> $log
 $failureExit = $LASTEXITCODE
+# Phase36: score sealed cautious candidate sidecars on identical completed target windows.
+& $python -m gridwise.guarded_candidate report *>> $log
+$candidateExit = $LASTEXITCODE
 if ($opsExit -ne 0) {
     Write-Error "Shadow operations failed (exit $opsExit). Health inspection attempted; see $log"
     exit $opsExit
@@ -49,4 +52,8 @@ if ($failureExit -ne 0) {
     Write-Error "Prospective correction-failure analysis failed (exit $failureExit). See $log"
     exit $failureExit
 }
-Write-Output "Shadow operations, health, evidence, timeline, error and correction diagnostics completed. See $log"
+if ($candidateExit -ne 0) {
+    Write-Error "Prospective cautious candidate evaluation failed (exit $candidateExit). See $log"
+    exit $candidateExit
+}
+Write-Output "Shadow operations, health, evidence, timeline, error, correction and cautious candidate diagnostics completed. See $log"

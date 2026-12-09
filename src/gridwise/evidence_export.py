@@ -10,9 +10,10 @@ trains a model, alters original archives, or updates scheduled tasks.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import math
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -49,7 +50,7 @@ def _relative_allowed(value: str) -> bool:
         return True
     if len(parts) != 4 or parts[:2] != ("data", "live"):
         return False
-    return (parts[2] in ("learned_shadow_archive", "level_shift_shadow_archive")
+    return (parts[2] in ("learned_shadow_archive", "level_shift_shadow_archive", "guarded_candidate_archive")
             and bool(ARCHIVE_PATTERN.fullmatch(parts[3])))
 
 
@@ -87,6 +88,7 @@ def _archive_metadata(raw: bytes, path: str) -> dict:
         return {"model_hash": _sha(_canonical(doc))}
     prefix, name = path.rsplit("/", 1)
     kind = ("learned_residual_shadow" if prefix.endswith("learned_shadow_archive")
+            else "cautious_residual_shadow" if prefix.endswith("guarded_candidate_archive")
             else "level_shift_shadow")
     if doc.get("kind") != kind or doc.get("status") != "issued":
         raise ValueError(f"Unexpected shadow snapshot kind/status: {path}")
@@ -101,7 +103,43 @@ def _archive_metadata(raw: bytes, path: str) -> dict:
         raise ValueError(f"Invalid issued timestamp: {path}") from exc
     if not name.startswith(stamp + "-"):
         raise ValueError(f"Shadow snapshot timestamp differs from filename: {path}")
-    return {"model_hash": doc.get("model_sha256") if kind == "learned_residual_shadow" else None}
+    return {"model_hash": doc.get("model_sha256") if kind in ("learned_residual_shadow", "cautious_residual_shadow") else None,
+            "source_hash": doc.get("source_snapshot_sha256") if kind == "cautious_residual_shadow" else None}
+
+
+
+
+def _verify_candidate_without_gridwise(candidate: dict, original: dict) -> None:
+    """Independent standard-library replay of the fixed Phase36 sidecar policy."""
+    expected_policy = {"id": "phase36-cautious-v1", "fraction_of_frozen_offset": 0.5,
+                       "maximum_absolute_offset_mw": 150.0, "decay_hours": 24.0,
+                       "reference": "uncorrected", "source": "frozen_learned_offset"}
+    if candidate.get("policy") != expected_policy or candidate.get("issued_at_utc") != original.get("issued_at_utc"):
+        raise ValueError("Candidate policy/source timestamp mismatch")
+    try:
+        issued = datetime.fromisoformat(original["issued_at_utc"].replace("Z", "+00:00"))
+        created = datetime.fromisoformat(candidate["created_at_utc"].replace("Z", "+00:00"))
+        learned_offset = float(original["learned_offset_mw"])
+        offset = max(-150., min(150., 0.5 * learned_offset))
+        points = candidate["points"]
+        originals = original["points"]
+        if (issued.tzinfo is None or created.tzinfo is None or
+                not issued <= created <= issued + timedelta(minutes=10) or
+                not math.isfinite(offset) or len(points) != 96 or len(originals) != 96 or
+                not math.isclose(float(candidate["cautious_offset_mw"]), offset, abs_tol=0.000001)):
+            raise ValueError("Invalid candidate issuance timing, offset or length")
+        for point, old in zip(points, originals):
+            if set(point) != {"timestamp_utc", "cautious_mw"} or point["timestamp_utc"] != old["timestamp_utc"]:
+                raise ValueError("Mismatched candidate/source targets")
+            t = datetime.fromisoformat(old["timestamp_utc"].replace("Z", "+00:00"))
+            lead = (t - issued).total_seconds() / 3600.0
+            base = float(old["uncorrected_mw"])
+            pred = max(0., base + offset * math.exp(-lead / 24.))
+            if (not math.isfinite(pred) or lead <= 0 or
+                    not math.isclose(float(point["cautious_mw"]), round(pred, 3), abs_tol=0.000001)):
+                raise ValueError("Candidate prediction differs from predeclared policy")
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"Invalid cautious candidate source/curve: {exc}") from exc
 
 
 def _inspect_evidence(entries: dict[str, bytes]) -> str:
@@ -111,6 +149,8 @@ def _inspect_evidence(entries: dict[str, bytes]) -> str:
     if len(entries) < 2:
         raise ValueError("At least one archived prospective forecast is required")
     model_hash = _archive_metadata(entries[model_name], model_name)["model_hash"]
+    original_by_sha = {}
+    cautious_sidecars = []
     for path, raw in entries.items():
         if not _relative_allowed(path):
             raise ValueError(f"Unexpected/unsafe evidence path: {path}")
@@ -118,8 +158,20 @@ def _inspect_evidence(entries: dict[str, bytes]) -> str:
             raise ValueError(f"Evidence member exceeds size limit: {path}")
         if path != model_name:
             record = _archive_metadata(raw, path)
-            if path.startswith("data/live/learned_shadow_archive/") and record["model_hash"] != model_hash:
-                raise ValueError(f"Learned archive references a different frozen model: {path}")
+            if path.startswith("data/live/learned_shadow_archive/"):
+                if record["model_hash"] != model_hash:
+                    raise ValueError(f"Learned archive references a different frozen model: {path}")
+                original_by_sha[_sha(_canonical(json.loads(raw)))] = json.loads(raw)
+            if path.startswith("data/live/guarded_candidate_archive/"):
+                if record["model_hash"] != model_hash:
+                    raise ValueError(f"Cautious candidate references a different frozen model: {path}")
+                cautious_sidecars.append((json.loads(raw), record["source_hash"]))
+    seen = set()
+    for doc, source_digest in cautious_sidecars:
+        if not isinstance(source_digest, str) or source_digest not in original_by_sha or source_digest in seen:
+            raise ValueError("Cautious candidate orphaned/duplicate original source")
+        seen.add(source_digest)
+        _verify_candidate_without_gridwise(doc, original_by_sha[source_digest])
     return model_hash
 
 

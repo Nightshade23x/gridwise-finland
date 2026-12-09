@@ -214,14 +214,14 @@ def test_full_cycle_issues_once_and_repeated_call_skips(tmp_path, source, monkey
     monkeypatch.setattr("gridwise.forward.combined_demand", lambda _root: source)
     initial = ops.run_cycle(tmp_path, refresh=_fake_refresh, now="2026-12-02T13:34:11Z")
     assert initial["status"] == "ok" and initial["issue"] == "issued"
-    assert initial["backed_up_count"] == 2  # frozen model + one immutable issue
+    assert initial["backed_up_count"] == 3  # frozen model + original + prospective cautious sidecar
     assert len(learned.archived_snapshots(tmp_path)) == 1
     assert (tmp_path / initial["archive_path"]).exists()
     repeat = ops.run_cycle(tmp_path, refresh=_fake_refresh, now="2026-12-02T14:00Z")
     assert repeat["issue"].startswith("skipped_")
     assert len(learned.archived_snapshots(tmp_path)) == 1
     assert len(list((tmp_path / ops.RUNS_DIR).glob("*.json"))) == 2
-    assert json.loads((tmp_path / ops.MANIFEST).read_text())["evidence_count"] == 2
+    assert json.loads((tmp_path / ops.MANIFEST).read_text())["evidence_count"] == 3
     assert not (tmp_path / ops.LOCK).exists()
 
 

@@ -22,7 +22,7 @@ from typing import Callable
 
 import pandas as pd
 
-from . import learned_shadow, level_shift_shadow, shadow_overview
+from . import guarded_candidate, learned_shadow, level_shift_shadow, shadow_overview
 from .refresh import LIVE_CSV, ROOT, atomic_json
 
 BACKUP_DIR = Path("data/live/shadow_ops_backups")
@@ -56,6 +56,9 @@ def _sources(root: Path) -> list[Path]:
     paths = [model]
     paths += sorted((root / learned_shadow.ARCHIVE).glob("*.json"))
     paths += sorted((root / level_shift_shadow.ARCHIVE).glob("*.json"))
+    # New Phase36 sidecars must be source-linked and match the fixed policy.
+    guarded_candidate.archived_sidecars(root, originals=dict(learned_archived))
+    paths += sorted((root / guarded_candidate.ARCHIVE).glob("*.json"))
     return paths
 
 
@@ -213,6 +216,7 @@ def run_cycle(root: Path, *, refresh: Callable[[Path], None] | None = None,
     result: dict = {"schema_version": 1, "kind": "shadow_ops_run",
                     "started_at_utc": started.isoformat(), "status": "running",
                     "refresh": "not_run", "issue": "not_attempted", "archive_path": None,
+                    "candidate_archive_path": None,
                     "error": None}
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -249,7 +253,12 @@ def run_cycle(root: Path, *, refresh: Callable[[Path], None] | None = None,
                 path = learned_shadow.archive_snapshot(root, snapshot)
                 result["issue"] = "issued"
                 result["archive_path"] = str(path.relative_to(root)).replace("\\", "/")
-                result["forecast_id"] = hashlib.sha256(learned_shadow._canonical(snapshot)).hexdigest()[:20]
+                snapshot_hash = hashlib.sha256(learned_shadow._canonical(snapshot)).hexdigest()
+                result["forecast_id"] = snapshot_hash[:20]
+                # NEW issues only. Never backfill any previously sealed forecast.
+                candidate_path = guarded_candidate.issue_for_new_snapshot(
+                    root, snapshot, snapshot_hash, now=_timestamp() if now is None else current)
+                result["candidate_archive_path"] = str(candidate_path.relative_to(root)).replace("\\", "/")
             # Archive the new issuance before touching replaceable verification reports.
             manifest = backup_evidence(root)
             result["backed_up_count"] = manifest["evidence_count"]
@@ -289,6 +298,8 @@ def main() -> None:
           f"issue={result['issue']} | backed up={result['backed_up_count']} evidence files")
     if result["archive_path"]:
         print(f"New immutable forecast: {result['archive_path']}")
+    if result["candidate_archive_path"]:
+        print(f"New immutable cautious candidate: {result['candidate_archive_path']}")
     print(f"Complete learned forecasts: {result['overview_complete_learned']} | "
           f"complete Phase 22 forecasts: {result['overview_complete_level_shift']}")
     print(f"Audit logs: {args.root.resolve() / RUNS_DIR}")
