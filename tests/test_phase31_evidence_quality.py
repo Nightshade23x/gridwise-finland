@@ -261,9 +261,9 @@ def test_cli_status_read_only_and_cli_report_persists(tmp_path, monkeypatch, cap
 def test_scheduler_invokes_evidence_report_only_after_ops_and_health():
     script = Path(__file__).resolve().parents[1] / "scripts/run-shadow-ops.ps1"
     text = script.read_text(encoding="utf-8")
-    assert "gridwise.shadow_ops run" in text
+    assert "gridwise.shadow_retry run --attempts 3 --delay-minutes 10" in text
     assert "gridwise.shadow_health report" in text
     assert "gridwise.evidence_quality report" in text
-    assert text.index("gridwise.shadow_ops run") < text.index("gridwise.shadow_health report")
+    assert text.index("gridwise.shadow_retry run --attempts 3 --delay-minutes 10") < text.index("gridwise.shadow_health report")
     assert text.index("gridwise.shadow_health report") < text.index("gridwise.evidence_quality report")
     assert "exit $evidenceExit" in text

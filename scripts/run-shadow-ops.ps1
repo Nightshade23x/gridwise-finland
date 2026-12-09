@@ -8,7 +8,9 @@ $logDir = Join-Path $project 'data\live\shadow_ops_task_logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
 $log = Join-Path $logDir "run-$stamp.txt"
-& $python -m gridwise.shadow_ops run *> $log
+# Phase37: retry only an audited pre-issuance missing-anchor failure (18:00, 18:10, 18:20).
+# All other failures stop immediately; no backfilling or model changes.
+& $python -m gridwise.shadow_retry run --attempts 3 --delay-minutes 10 *> $log
 $opsExit = $LASTEXITCODE
 # Even after an operations failure, preserve a fresh passive diagnostic.
 & $python -m gridwise.shadow_health report *>> $log
@@ -29,7 +31,7 @@ $failureExit = $LASTEXITCODE
 & $python -m gridwise.guarded_candidate report *>> $log
 $candidateExit = $LASTEXITCODE
 if ($opsExit -ne 0) {
-    Write-Error "Shadow operations failed (exit $opsExit). Health inspection attempted; see $log"
+    Write-Error "Shadow operations/retry failed (exit $opsExit). Health inspection attempted; see $log"
     exit $opsExit
 }
 if ($healthExit -ne 0) {

@@ -248,7 +248,7 @@ def test_strict_check_has_nonzero_exit_for_attention(tmp_path, monkeypatch):
 def test_optional_windows_script_recalculates_health_after_attempt():
     from gridwise.refresh import ROOT
     entry = (ROOT / "scripts/run-shadow-ops.ps1").read_text(encoding="utf-8")
-    assert "-m gridwise.shadow_ops run" in entry
+    assert "-m gridwise.shadow_retry run --attempts 3 --delay-minutes 10" in entry
     assert "-m gridwise.shadow_health report" in entry
     assert "Register-ScheduledTask" not in entry
-    assert entry.index("-m gridwise.shadow_health report") > entry.index("-m gridwise.shadow_ops run")
+    assert entry.index("-m gridwise.shadow_health report") > entry.index("-m gridwise.shadow_retry run --attempts 3 --delay-minutes 10")

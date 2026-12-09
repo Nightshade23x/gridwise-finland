@@ -246,6 +246,6 @@ def test_power_shell_script_exists_and_is_opt_in():
     script = ROOT / "scripts/run-shadow-ops.ps1"
     assert script.exists()
     data = script.read_text()
-    assert "-m gridwise.shadow_ops run" in data
+    assert "-m gridwise.shadow_retry run --attempts 3 --delay-minutes 10" in data
     assert "Register-ScheduledTask" not in data
     assert "data\\live" in data

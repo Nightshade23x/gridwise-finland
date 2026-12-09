@@ -266,7 +266,7 @@ def test_api_no_report_and_demo_mode(tmp_path, monkeypatch):
 def test_existing_task_invokes_phase32_and_dashboard_has_render_targets():
     project=Path(__file__).resolve().parents[1]
     script=(project/'scripts/run-shadow-ops.ps1').read_text(encoding='utf-8')
-    assert 'gridwise.shadow_ops run' in script
+    assert 'gridwise.shadow_retry run --attempts 3 --delay-minutes 10' in script
     assert 'gridwise.evidence_quality report' in script
     assert 'gridwise.evidence_timeline report' in script
     assert '$timelineExit -ne 0' in script
