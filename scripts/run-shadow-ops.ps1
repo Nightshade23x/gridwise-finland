@@ -8,7 +8,7 @@ $logDir = Join-Path $project 'data\live\shadow_ops_task_logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
 $log = Join-Path $logDir "run-$stamp.txt"
-# Phase37: retry only an audited pre-issuance missing-anchor failure (18:00, 18:10, 18:20).
+# Phase37: retry only an audited pre-issuance missing-anchor failure (task start, +10 min, +20 min).
 # All other failures stop immediately; no backfilling or model changes.
 & $python -m gridwise.shadow_retry run --attempts 3 --delay-minutes 10 *> $log
 $opsExit = $LASTEXITCODE
@@ -30,6 +30,9 @@ $failureExit = $LASTEXITCODE
 # Phase36: score sealed cautious candidate sidecars on identical completed target windows.
 & $python -m gridwise.guarded_candidate report *>> $log
 $candidateExit = $LASTEXITCODE
+# Phase 38: presentation-only longitudinal cautious candidate evaluation.
+& $python -m gridwise.cautious_timeline report *>> $log
+$cautiousTimelineExit = $LASTEXITCODE
 if ($opsExit -ne 0) {
     Write-Error "Shadow operations/retry failed (exit $opsExit). Health inspection attempted; see $log"
     exit $opsExit
@@ -58,4 +61,8 @@ if ($candidateExit -ne 0) {
     Write-Error "Prospective cautious candidate evaluation failed (exit $candidateExit). See $log"
     exit $candidateExit
 }
-Write-Output "Shadow operations, health, evidence, timeline, error, correction and cautious candidate diagnostics completed. See $log"
+if ($cautiousTimelineExit -ne 0) {
+    Write-Error "Prospective cautious timeline failed (exit $cautiousTimelineExit). See $log"
+    exit $cautiousTimelineExit
+}
+Write-Output "Shadow operations, health, evidence, timelines, error, correction and cautious candidate diagnostics completed. See $log"

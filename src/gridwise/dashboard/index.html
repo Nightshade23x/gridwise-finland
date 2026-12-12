@@ -161,6 +161,24 @@
       <button type="button" class="export-button" id="reload-health">Reload saved health report</button>
       <p class="recent-note verification-caution">To recalculate, run <code>python -m gridwise.shadow_health report</code> locally. A health warning is not evidence that a Windows scheduled task was enabled. This panel reads a saved report only and does not issue forecasts or update the public demo.</p>
     </section>
+    <section class="panel verification-panel timeline-panel cautious-panel" aria-label="Phase 36 cautious candidate longitudinal evaluation">
+      <div class="panelhead"><div><p class="eyebrow">PHASE 38 · CAUTIOUS PROSPECTIVE EXPERIMENT</p><h2>Does the cautious correction beat the frozen model?</h2></div><span class="tag">Same issuance · Same 96 measured targets</span></div>
+      <p class="recent-note" id="cautious-status" aria-live="polite">Loading saved cautious candidate timeline…</p>
+      <p class="freshness" id="cautious-updated">Last cautious timeline report loading…</p>
+      <label class="failure-picker cautious-picker">Paired comparison
+        <select id="cautious-comparison" aria-label="Cautious model paired forecast comparison"></select>
+      </label>
+      <div class="timeline-facts" id="cautious-facts" aria-label="Cautious prospective results summary"></div>
+      <div class="timeline-graphics">
+        <div class="timeline-chart"><h3>Daily paired MAE change</h3><p class="recent-note">Below zero means the candidate improved.</p><svg id="cautious-daily" viewBox="0 0 720 230" role="img" aria-label="Cautious experiment paired daily MAE difference in megawatts"></svg></div>
+        <div class="timeline-chart"><h3>Running paired MAE change</h3><p class="recent-note">Only completed independent 24-hour issues count.</p><svg id="cautious-cumulative" viewBox="0 0 720 230" role="img" aria-label="Cautious experiment cumulative mean MAE difference in megawatts"></svg></div>
+      </div>
+      <p class="recent-note" id="cautious-window">Waiting for genuinely prospective candidate results.</p>
+      <h3 class="timeline-history-title">Latest candidate issuance history</h3>
+      <ul class="verification-list timeline-history" id="cautious-history" aria-label="Cautious completed, pending or missing sidecar history"></ul>
+      <button type="button" class="export-button" id="reload-cautious">Reload saved Phase 38 report</button>
+      <p class="recent-note verification-caution">New cautious sidecars must be sealed at the same issuance as the original forecast; old forecasts are never backfilled. Missing sidecars appear as exclusions. Thirty completed days is an exploratory minimum, not a deployment decision. Run <code>python -m gridwise.cautious_timeline report</code> locally to regenerate this view.</p>
+    </section>
     <section class="panel verification-panel timeline-panel" aria-label="Longitudinal prospective forecast evidence">
       <div class="panelhead"><div><p class="eyebrow">PHASE 32 · PROSPECTIVE EVIDENCE TIMELINE</p><h2>Is forecast accuracy improving over time?</h2></div><span class="tag">Paired daily errors · Research only</span></div>
       <p class="recent-note" id="timeline-status" aria-live="polite">Loading saved longitudinal evidence…</p>

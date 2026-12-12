@@ -1053,3 +1053,68 @@ $('timeline-comparison').addEventListener('change',showEvidenceTimeline);
 $('reload-timeline').addEventListener('click',updateEvidenceTimeline);
 
 updateEvidenceTimeline();
+
+// Phase38: read the saved, independently verified Phase36 sidecar timeline ONLY.
+let cautiousReport=null;
+const cautiousLabel={uncorrected:'Uncorrected blend',learned:'Frozen learned',cautious:'Cautious ±150 MW'};
+function showCautiousTimeline(){
+  const comparison=cautiousReport?.comparisons?.find((_,i)=>String(i)===$('cautious-comparison').value);
+  const facts=$('cautious-facts'),history=$('cautious-history');
+  facts.replaceChildren();history.replaceChildren();
+  if(!comparison){
+    $('cautious-daily').replaceChildren();$('cautious-cumulative').replaceChildren();
+    $('cautious-window').textContent='Run the local Phase 36 and Phase 38 reports to show paired candidate history.';
+    return;
+  }
+  const metrics=[
+    ['Complete paired days',`${comparison.completed_issuances} / ${cautiousReport.minimum_issuances_for_exploration}`],
+    ['Wins / losses / ties',`${comparison.wins} / ${comparison.losses} / ${comparison.ties}`],
+    ['Mean paired MAE change',timelineValue(comparison.mean_delta_mae_mw)],
+    ['Missing prospective sidecars',String(cautiousReport.missing_sidecars_after_start)]];
+  metrics.forEach(([key,value])=>{
+    const div=document.createElement('div'),lab=document.createElement('small'),strong=document.createElement('strong');
+    lab.textContent=key;strong.textContent=value;div.append(lab,strong);facts.append(div);
+  });
+  timelineChart($('cautious-daily'),comparison.series,'delta_mae_mw','daily');
+  timelineChart($('cautious-cumulative'),comparison.series,'running_mean_delta_mae_mw','cumulative');
+  const complete=comparison.series.filter(x=>x.included).length;
+  $('cautious-window').textContent=`${complete} complete independent paired days; ${cautiousReport.pending_or_excluded_issuances} incomplete or excluded; ${cautiousReport.historical_original_issuances_excluded} pre-trial originals excluded. Negative values mean improvement. This is exploratory evidence, not deployment approval.`;
+  comparison.series.slice(-8).reverse().forEach(x=>{
+    const li=document.createElement('li'),date=document.createElement('strong'),detail=document.createElement('span');
+    date.textContent=formatFinland(x.issued_at_utc);
+    detail.textContent=x.included
+      ?`Complete · 96/96 · MAE change ${timelineValue(x.delta_mae_mw)} · running ${timelineValue(x.running_mean_delta_mae_mw)} · wins ${x.cumulative_wins}, losses ${x.cumulative_losses}`
+      :`${x.status.replaceAll('_',' ')} · ${x.matched_targets}/96 targets · excluded: ${(x.excluded_reason||'not complete').replaceAll('_',' ')}`;
+    li.append(date,detail);history.append(li);
+  });
+  if(!comparison.series.length){const li=document.createElement('li');li.textContent='No cautious candidate sidecars yet.';history.append(li);}
+}
+async function updateCautiousTimeline(){
+  try{
+    const result=await loadJSON('/api/cautious-timeline');
+    if(!['current','stale_evidence'].includes(result.status)){
+      cautiousReport=null;
+      $('cautious-status').textContent=result.message||'Generate Phase 38 report locally.';
+      $('cautious-comparison').replaceChildren();showCautiousTimeline();return;
+    }
+    cautiousReport=result;
+    markFreshness('cautious-updated','Cautious model evaluation',result.generated_at_utc,
+      'Regenerate Phase 38 after Phase 29 verification and Phase 36 evaluation.');
+    $('cautious-status').textContent=`${result.status==='current'&&!result.report_stale?'Saved evaluation is current.':'Saved evaluation may be stale; regenerate Phase 36 then Phase 38.'} Only contemporaneous Phase 36 sidecars are included.`;
+    const menu=$('cautious-comparison'),previous=menu.value;menu.replaceChildren();
+    result.comparisons.forEach((c,i)=>{
+      const opt=document.createElement('option');opt.value=String(i);
+      opt.textContent=`${cautiousLabel[c.candidate]} vs ${cautiousLabel[c.reference]}`;menu.append(opt);
+    });
+    menu.value=[...menu.options].some(o=>o.value===previous)?previous:'0';
+    showCautiousTimeline();
+  }catch(error){
+    cautiousReport=null;
+    $('cautious-status').textContent=`Cautious timeline unavailable: ${error.message}`;
+    $('cautious-comparison').replaceChildren();showCautiousTimeline();
+    markFreshness('cautious-updated','Cautious timeline',null,'Generate Phase 38 report locally.');
+  }
+}
+$('cautious-comparison').addEventListener('change',showCautiousTimeline);
+$('reload-cautious').addEventListener('click',updateCautiousTimeline);
+updateCautiousTimeline();

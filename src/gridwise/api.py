@@ -455,6 +455,38 @@ def create_app(root: Path | None = None) -> FastAPI:
         except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
             raise HTTPException(503, "Saved prospective timeline is invalid or its upstream evidence changed; regenerate Phase 31/32 reports") from exc
 
+    @api.get("/api/cautious-timeline")
+    def cautious_timeline():
+        """Return ONLY saved Phase38 evaluation; no scoring, archives or model calls in HTTP."""
+        if os.environ.get("GRIDWISE_DEMO_MODE") == "1":
+            return {"status": "not_available_in_public_demo", "comparisons": [],
+                    "message": "Cautious candidate evidence is local research only."}
+        from .cautious_timeline import validate_report, REPORT, OVERVIEW, CANDIDATE, MEASUREMENTS
+        path = project_root / REPORT
+        if not path.is_file():
+            return {"status": "not_run", "comparisons": [],
+                    "message": "Run python -m gridwise.cautious_timeline report locally."}
+        try:
+            import hashlib
+            report = json.loads(path.read_text(encoding="utf-8"))
+            validate_report(report)
+            for source, field in ((OVERVIEW, "phase28_sha256"), (CANDIDATE, "phase36_sha256")):
+                origin = project_root / source
+                if not origin.is_file() or hashlib.sha256(origin.read_bytes()).hexdigest() != report[field]:
+                    raise ValueError("An upstream evaluation report has changed")
+            measured = project_root / MEASUREMENTS
+            digest = report.get("measurement_source_sha256")
+            if digest is not None and (not measured.is_file() or
+                    hashlib.sha256(measured.read_bytes()).hexdigest() != digest):
+                raise ValueError("Measurements changed after evaluation")
+            if digest is None and measured.is_file():
+                raise ValueError("Missing measurement provenance")
+            stamp = datetime.fromisoformat(report["generated_at_utc"].replace("Z", "+00:00"))
+            age = (datetime.now(timezone.utc) - stamp).total_seconds() / 3600
+            return {**report, "report_stale": age > 36 or age < -0.1}
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            raise HTTPException(503, "Saved cautious timeline or its source reports changed; regenerate Phase 38 after verification") from exc
+
     @api.get("/api/shadow-health")
     def shadow_health():
         """Saved Phase 30 health ONLY; never execute refresh/issuance in HTTP."""
