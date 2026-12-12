@@ -72,4 +72,13 @@ if ($alertsExit -ne 0) {
     Write-Error "Prospective forecast alert report failed (exit $alertsExit). See $log"
     exit $alertsExit
 }
-Write-Output "Shadow operations, health, research diagnostics and forecast alerts completed. See $log"
+
+# Phase 40: audit the blend's baseline level-vs-shape errors and historical lag components.
+# This is read-only except the replaceable diagnostics and never changes frozen models.
+& $python -m gridwise.baseline_attribution report *>> $log
+$baselineAttributionExit = $LASTEXITCODE
+if ($baselineAttributionExit -ne 0) {
+    Write-Error "Prospective baseline attribution failed (exit $baselineAttributionExit). See $log"
+    exit $baselineAttributionExit
+}
+Write-Output "Shadow operations, health and research diagnostics through Phase 40 completed. See $log"
