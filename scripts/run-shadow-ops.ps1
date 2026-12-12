@@ -33,6 +33,9 @@ $candidateExit = $LASTEXITCODE
 # Phase 38: presentation-only longitudinal cautious candidate evaluation.
 & $python -m gridwise.cautious_timeline report *>> $log
 $cautiousTimelineExit = $LASTEXITCODE
+# Phase 39: fixed-threshold warnings derived from saved contemporaneous Phase 38 reports.
+& $python -m gridwise.forecast_alerts report *>> $log
+$alertsExit = $LASTEXITCODE
 if ($opsExit -ne 0) {
     Write-Error "Shadow operations/retry failed (exit $opsExit). Health inspection attempted; see $log"
     exit $opsExit
@@ -65,4 +68,8 @@ if ($cautiousTimelineExit -ne 0) {
     Write-Error "Prospective cautious timeline failed (exit $cautiousTimelineExit). See $log"
     exit $cautiousTimelineExit
 }
-Write-Output "Shadow operations, health, evidence, timelines, error, correction and cautious candidate diagnostics completed. See $log"
+if ($alertsExit -ne 0) {
+    Write-Error "Prospective forecast alert report failed (exit $alertsExit). See $log"
+    exit $alertsExit
+}
+Write-Output "Shadow operations, health, research diagnostics and forecast alerts completed. See $log"

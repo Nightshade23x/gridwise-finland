@@ -455,6 +455,40 @@ def create_app(root: Path | None = None) -> FastAPI:
         except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
             raise HTTPException(503, "Saved prospective timeline is invalid or its upstream evidence changed; regenerate Phase 31/32 reports") from exc
 
+    @api.get("/api/forecast-alerts")
+    def forecast_alerts():
+        """Only saved Phase39 warnings; NEVER issue forecasts from the HTTP server."""
+        if os.environ.get("GRIDWISE_DEMO_MODE") == "1":
+            return {"status": "not_available_in_public_demo", "alerts": [],
+                    "message": "Research-only local forecast reliability checks."}
+        from .forecast_alerts import validate_report, REPORT, TIMELINE, OVERVIEW, MEASUREMENTS
+        from .cautious_timeline import CANDIDATE
+        path = project_root / REPORT
+        if not path.is_file():
+            return {"status": "not_run", "alerts": [],
+                    "message": "Run python -m gridwise.forecast_alerts report locally."}
+        try:
+            import hashlib
+            report = json.loads(path.read_text(encoding="utf-8"))
+            validate_report(report)
+            for source, field in ((TIMELINE, "phase38_sha256"), (OVERVIEW, "phase28_sha256"),
+                                  (CANDIDATE, "phase36_sha256")):
+                origin = project_root / source
+                if not origin.is_file() or hashlib.sha256(origin.read_bytes()).hexdigest() != report[field]:
+                    raise ValueError("An upstream report changed")
+            measured = project_root / MEASUREMENTS
+            digest = report.get("measurement_source_sha256")
+            if digest is not None and (not measured.is_file() or
+                    hashlib.sha256(measured.read_bytes()).hexdigest() != digest):
+                raise ValueError("Measured source changed")
+            if digest is None and measured.is_file():
+                raise ValueError("Missing measurement provenance")
+            generated = datetime.fromisoformat(report["generated_at_utc"].replace("Z", "+00:00"))
+            age_hours = (datetime.now(timezone.utc) - generated).total_seconds() / 3600
+            return {**report, "report_stale": age_hours > 36 or age_hours < -0.1}
+        except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            raise HTTPException(503, "Saved forecast alerts or their upstream evidence changed; regenerate Phase 38/39") from exc
+
     @api.get("/api/cautious-timeline")
     def cautious_timeline():
         """Return ONLY saved Phase38 evaluation; no scoring, archives or model calls in HTTP."""

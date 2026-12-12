@@ -1118,3 +1118,43 @@ async function updateCautiousTimeline(){
 $('cautious-comparison').addEventListener('change',showCautiousTimeline);
 $('reload-cautious').addEventListener('click',updateCautiousTimeline);
 updateCautiousTimeline();
+
+
+// Phase 39: saved, provenance-checked threshold alerts. No model or archive calls.
+async function updateForecastAlerts(){
+  const facts=$('alerts-facts'),list=$('alerts-list');
+  facts.replaceChildren();list.replaceChildren();
+  try{
+    const result=await loadJSON('/api/forecast-alerts');
+    if(!['current','stale_evidence'].includes(result.status)){
+      $('alerts-status').textContent=result.message||'Generate Phase 39 report locally.';
+      markFreshness('alerts-updated','Forecast reliability alerts',null,'Generate Phase 39 report locally.');
+      return;
+    }
+    $('alerts-status').textContent=result.status==='current'&&!result.report_stale
+      ? 'Saved alert evidence is current. Pending forecasts are not considered inaccurate.'
+      : 'Saved alerts may be stale; regenerate Phase 28, 36, 38 and 39 after refreshing measurements.';
+    markFreshness('alerts-updated','Forecast reliability alerts',result.generated_at_utc,
+      'Regenerate Phase 39 after the latest completed evaluation.');
+    [['Complete paired days',result.summary.completed_issuances],
+     ['Accuracy warnings',result.summary.warnings],
+     ['Integrity issues',result.summary.critical],
+     ['Pending / excluded',result.summary.pending_or_excluded_issuances]].forEach(([name,value])=>{
+       const div=document.createElement('div'),lab=document.createElement('small'),strong=document.createElement('strong');
+       lab.textContent=name;strong.textContent=String(value);div.append(lab,strong);facts.append(div);
+     });
+    if(!result.alerts.length){const li=document.createElement('li');li.textContent='No fixed-threshold signals in completed paired issues; this does not establish model accuracy.';list.append(li);}
+    result.alerts.slice(-12).reverse().forEach(x=>{
+      const li=document.createElement('li'),date=document.createElement('strong'),text=document.createElement('span');
+      date.textContent=`${formatFinland(x.issued_at_utc)} · ${x.severity.toUpperCase()} · ${x.category.replaceAll('_',' ')}`;
+      const value=x.observed_mw===null?'sidecar absent':`${x.observed_mw} MW; threshold ${x.threshold_mw} MW`;
+      text.textContent=`${x.method.replaceAll('_',' ')}: ${x.message} (${value})`;
+      li.append(date,text);list.append(li);
+    });
+  }catch(error){
+    $('alerts-status').textContent=`Forecast alert report unavailable: ${error.message}`;
+    markFreshness('alerts-updated','Forecast reliability alerts',null,'Regenerate Phase 39 locally.');
+  }
+}
+$('reload-alerts').addEventListener('click',updateForecastAlerts);
+updateForecastAlerts();

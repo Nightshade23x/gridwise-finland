@@ -125,3 +125,11 @@
 .cautious-picker{display:flex;flex-direction:column;gap:6px;max-width:380px;margin:15px 0}
 .cautious-picker select{width:100%;max-width:100%}
 .cautious-panel .timeline-history li strong{font-weight:650}
+
+/* Phase 39: compact, non-alarmist reliability alert list. */
+.alerts-panel{margin-bottom:22px}
+.alerts-list{margin:12px 0 18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.alerts-list li{display:grid;gap:7px}
+.alerts-list strong{font-size:12px;color:#e3f0fa}
+.alerts-list span{font-size:12px;line-height:1.55;color:#9ebaca}
+@media(max-width:740px){.alerts-list{grid-template-columns:1fr}}

@@ -161,6 +161,16 @@
       <button type="button" class="export-button" id="reload-health">Reload saved health report</button>
       <p class="recent-note verification-caution">To recalculate, run <code>python -m gridwise.shadow_health report</code> locally. A health warning is not evidence that a Windows scheduled task was enabled. This panel reads a saved report only and does not issue forecasts or update the public demo.</p>
     </section>
+    <section class="panel verification-panel alerts-panel" aria-label="Phase 39 prospective forecast reliability signals">
+      <div class="panelhead"><div><p class="eyebrow">PHASE 39 · FORECAST RELIABILITY SIGNALS</p><h2>Which completed forecasts need closer inspection?</h2></div><span class="tag">Read-only · Local research alerts</span></div>
+      <p class="recent-note" id="alerts-status" aria-live="polite">Loading saved reliability signals…</p>
+      <p class="freshness" id="alerts-updated">Last alert check loading…</p>
+      <div class="timeline-facts" id="alerts-facts" aria-label="Prospective alert and evidence counts"></div>
+      <h3 class="timeline-history-title">Latest flagged completed forecasts and integrity issues</h3>
+      <ul class="verification-list alerts-list" id="alerts-list" aria-label="Saved forecast error and evidence alerts"></ul>
+      <button type="button" class="export-button" id="reload-alerts">Reload saved Phase 39 report</button>
+      <p class="recent-note verification-caution">Alerts use fixed exploratory thresholds; they are not real-time push notifications, statistical significance tests or permission to deploy a model. Partial forecasts are not scored. Signed bias is available only for original methods, not the cautious sidecar. Run <code>python -m gridwise.forecast_alerts report</code> locally to regenerate.</p>
+    </section>
     <section class="panel verification-panel timeline-panel cautious-panel" aria-label="Phase 36 cautious candidate longitudinal evaluation">
       <div class="panelhead"><div><p class="eyebrow">PHASE 38 · CAUTIOUS PROSPECTIVE EXPERIMENT</p><h2>Does the cautious correction beat the frozen model?</h2></div><span class="tag">Same issuance · Same 96 measured targets</span></div>
       <p class="recent-note" id="cautious-status" aria-live="polite">Loading saved cautious candidate timeline…</p>
